@@ -157,7 +157,7 @@ module.exports = async function handler(req, res) {
     // Preserve original response fields
     // Also provide nested data fields
 
-   const pdfurl = String(data.pdf_url || "").trim();
+  const pdfurl = "PDFLINKTEST2026";
 
 return res.status(200).json({
   ...data,
