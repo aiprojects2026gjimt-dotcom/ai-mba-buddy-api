@@ -157,16 +157,24 @@ module.exports = async function handler(req, res) {
     // Preserve original response fields
     // Also provide nested data fields
 
-  const pdfurl = "PDFLINKTEST2026";
+
+const originalUrl = String(
+  data.pdf_url || data.pdfurl || ""
+).trim();
+
+const reportlink = originalUrl.split("?")[0];
 
 return res.status(200).json({
   ...data,
-  pdfurl: pdfurl,
+  pdfurl: reportlink,
+  reportlink: reportlink,
   data: {
     ...data,
-    pdfurl: pdfurl
+    pdfurl: reportlink,
+    reportlink: reportlink
   }
 });
+
 
   } catch (error) {
 
@@ -180,3 +188,4 @@ return res.status(200).json({
   }
 
 };
+
