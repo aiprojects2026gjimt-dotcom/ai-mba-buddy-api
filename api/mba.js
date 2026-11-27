@@ -2,7 +2,7 @@
 /*
  * AI MBA Buddy - GJIMT
  * API Gateway for AiSensy and Google Apps Script
- * Version 3.0
+ * Version 3.1
  */
 
 module.exports = async function handler(req, res) {
@@ -153,18 +153,24 @@ module.exports = async function handler(req, res) {
       });
     }
 
-   return res.status(200).json({
-    ...result,
-    data: {
-        ...result
-    }
-});
+    // AiSensy response compatibility
+    // Preserve original response fields
+    // Also provide nested data fields
+
+    return res.status(200).json({
+      ...data,
+      data: {
+        ...data
+      }
+    });
 
   } catch (error) {
 
+    console.error("MBA Gateway error:", error.name);
+
     return res.status(502).json({
       success: false,
-      message: "Unable to connect to Google Apps Script"
+      message: "Unable to process assessment request"
     });
 
   }
