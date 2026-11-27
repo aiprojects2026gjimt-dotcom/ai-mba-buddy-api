@@ -157,12 +157,16 @@ module.exports = async function handler(req, res) {
     // Preserve original response fields
     // Also provide nested data fields
 
-    return res.status(200).json({
-      ...data,
-      data: {
-        ...data
-      }
-    });
+   const pdfurl = String(data.pdf_url || "").trim();
+
+return res.status(200).json({
+  ...data,
+  pdfurl: pdfurl,
+  data: {
+    ...data,
+    pdfurl: pdfurl
+  }
+});
 
   } catch (error) {
 
