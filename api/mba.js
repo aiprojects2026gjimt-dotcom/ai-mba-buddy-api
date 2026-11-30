@@ -192,16 +192,26 @@ module.exports = async function handler(req, res) {
 
     }
 if (action === "assess") {
-  return res.status(200).json({
+
+  const testResult = {
     success: true,
+    reportType: "ambitious",
+    ambitious: "API test successful",
+    realistic: "API test successful",
+    backup: "API test successful",
+    review: "API test successful",
+    pdfurl: "https://drive.google.com/",
+    pdf_url: "https://drive.google.com/",
+    reportlink: "https://drive.google.com/"
+  };
+
+  return res.status(200).json({
+    ...testResult,
     data: {
-      ambitious: "API test successful",
-      realistic: "API test successful",
-      backup: "API test successful",
-      review: "API test successful",
-      reportlink: "https://drive.google.com/"
+      ...testResult
     }
   });
+
 }
     // Connect with Google Apps Script
 
