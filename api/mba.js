@@ -191,7 +191,18 @@ module.exports = async function handler(req, res) {
       });
 
     }
-
+if (action === "assess") {
+  return res.status(200).json({
+    success: true,
+    data: {
+      ambitious: "API test successful",
+      realistic: "API test successful",
+      backup: "API test successful",
+      review: "API test successful",
+      reportlink: "https://drive.google.com/"
+    }
+  });
+}
     // Connect with Google Apps Script
 
     const response = await fetch(
