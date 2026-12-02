@@ -1,4 +1,4 @@
-/* AI MBA Buddy – API Gateway V10.1 */
+/* AI MBA Buddy – direct PDF gateway V10.2 */
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const fail = (status, message, extra = {}) => {
@@ -9,6 +9,25 @@ module.exports = async function handler(req, res) {
   const {GOOGLE_SCRIPT_URL,MBA_API_SECRET,MBA_GATEWAY_SECRET} = process.env;
   if (!GOOGLE_SCRIPT_URL || !MBA_API_SECRET || !MBA_GATEWAY_SECRET) return fail(500,'API configuration incomplete');
   try {
+    if (req.method === 'GET' && req.query?.download !== undefined) {
+      const token = req.query.download;
+      if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) return fail(400,'Invalid download link');
+      const upstream = new URL(GOOGLE_SCRIPT_URL);
+      upstream.searchParams.set('download',token);
+      upstream.searchParams.set('format','pdf-json');
+      const response = await fetch(upstream,{redirect:'follow',headers:{Accept:'application/json'}});
+      if (!response.ok) return fail(502,'PDF service unavailable');
+      const data = await response.json();
+      if (data.success !== true) return fail(410,'PDF unavailable or link expired');
+      if (typeof data.base64 !== 'string' || data.base64.length > 5333336) return fail(502,'Invalid PDF content');
+      const pdf = Buffer.from(data.base64,'base64');
+      if (pdf.length > 4000000 || pdf.subarray(0,5).toString() !== '%PDF-') return fail(502,'Invalid PDF content');
+      const name = String(data.fileName || 'MBA_Report.pdf').replace(/[^a-zA-Z0-9._-]/g,'_');
+      res.setHeader('Content-Type','application/pdf');
+      res.setHeader('Content-Disposition','attachment; filename="'+name+'"');
+      res.setHeader('X-Content-Type-Options','nosniff');
+      return res.status(200).send(pdf);
+    }
     const options = {method:req.method,redirect:'follow',headers:{Accept:'application/json'}};
     let action;
     if (req.method === 'POST') {
@@ -49,10 +68,12 @@ module.exports = async function handler(req, res) {
     try {url=new URL(reportlink);} catch {return fail(502,'Report URL missing or invalid');}
     // Accept only the configured Apps Script deployment and legacy Drive links.
     const upstream=new URL(GOOGLE_SCRIPT_URL);
-    const privateDownload=url.hostname==='script.google.com' && upstream.hostname==='script.google.com' && url.pathname===upstream.pathname && /^\/macros\/s\/[^/]+\/exec$/.test(url.pathname) && /^[a-f0-9]{32,128}$/i.test(url.searchParams.get('download') || '');
+    const privateDownload=url.hostname==='script.google.com' && upstream.hostname==='script.google.com' && url.pathname===upstream.pathname && /^\/macros\/s\/[^/]+\/exec$/.test(url.pathname) && /^[a-f0-9]{64}$/i.test(url.searchParams.get('download') || '');
     const legacyDrive=url.hostname==='drive.google.com';
     if (url.protocol!=='https:' || url.username || url.password || url.port || !(privateDownload || legacyDrive)) return fail(502,'Unexpected report URL');
-    const result={...data,pdfurl:reportlink,pdf_url:reportlink,reportlink};
+    if (!privateDownload) return fail(502,'Private download token required');
+    const directLink='https://ai-mba-buddy-api.vercel.app/api/mba?download='+encodeURIComponent(url.searchParams.get('download'));
+    const result={...data,pdfurl:directLink,pdf_url:directLink,reportlink:directLink};
     console.info('MBA Gateway assessment successful; report link accepted');
     return res.status(200).json({...result,data:{...result}});
   } catch(error) {
