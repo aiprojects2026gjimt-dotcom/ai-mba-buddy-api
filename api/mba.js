@@ -1,6 +1,7 @@
-/* AI MBA Buddy – direct PDF gateway V10.2 */
+/* AI MBA Buddy – PDF preview and download gateway V10.3 */
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   const fail = (status, message, extra = {}) => {
     console.warn('MBA Gateway rejected:', status, message);
     return res.status(status).json({success:false,message,...extra});
@@ -9,6 +10,17 @@ module.exports = async function handler(req, res) {
   const {GOOGLE_SCRIPT_URL,MBA_API_SECRET,MBA_GATEWAY_SECRET} = process.env;
   if (!GOOGLE_SCRIPT_URL || !MBA_API_SECRET || !MBA_GATEWAY_SECRET) return fail(500,'API configuration incomplete');
   try {
+    if (req.method === 'GET' && req.query?.preview !== undefined) {
+      const token = req.query.preview;
+      if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) return fail(400,'Invalid preview link');
+      const file = '/api/mba?download=' + encodeURIComponent(token);
+      const inline = file + '&amp;mode=inline';
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+      return res.status(200).send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noor – MBA Report</title><style>
+      *{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#eceef1;color:#222;display:flex;flex-direction:column;height:100vh;height:100dvh}header{background:#800d3d;color:white;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:18px;margin:0}small{display:block;margin-top:4px}a{color:#800d3d;background:white;padding:10px 14px;border-radius:6px;text-decoration:none;font-weight:600}iframe{width:100%;flex:1;min-height:0;border:0;background:white}footer{padding:10px;text-align:center;font-size:13px}footer a{padding:4px;background:transparent;text-decoration:underline}</style></head><body><header><div><h1>Noor – AI MBA Buddy</h1><small>Your personalized MBA report</small></div><a href="${file}" download>Download PDF</a></header><iframe title="MBA report preview" src="${inline}"></iframe><footer>Preview not visible? <a href="${inline}">Open PDF</a> or use Download PDF above.</footer></body></html>`);
+    }
     if (req.method === 'GET' && req.query?.download !== undefined) {
       const token = req.query.download;
       if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) return fail(400,'Invalid download link');
@@ -24,7 +36,8 @@ module.exports = async function handler(req, res) {
       if (pdf.length > 4000000 || pdf.subarray(0,5).toString() !== '%PDF-') return fail(502,'Invalid PDF content');
       const name = String(data.fileName || 'MBA_Report.pdf').replace(/[^a-zA-Z0-9._-]/g,'_');
       res.setHeader('Content-Type','application/pdf');
-      res.setHeader('Content-Disposition','attachment; filename="'+name+'"');
+      const disposition = req.query?.mode === 'inline' ? 'inline' : 'attachment';
+      res.setHeader('Content-Disposition',disposition+'; filename="'+name+'"');
       res.setHeader('X-Content-Type-Options','nosniff');
       return res.status(200).send(pdf);
     }
@@ -72,7 +85,7 @@ module.exports = async function handler(req, res) {
     const legacyDrive=url.hostname==='drive.google.com';
     if (url.protocol!=='https:' || url.username || url.password || url.port || !(privateDownload || legacyDrive)) return fail(502,'Unexpected report URL');
     if (!privateDownload) return fail(502,'Private download token required');
-    const directLink='https://ai-mba-buddy-api.vercel.app/api/mba?download='+encodeURIComponent(url.searchParams.get('download'));
+    const directLink='https://ai-mba-buddy-api.vercel.app/api/mba?preview='+encodeURIComponent(url.searchParams.get('download'));
     const result={...data,pdfurl:directLink,pdf_url:directLink,reportlink:directLink};
     console.info('MBA Gateway assessment successful; report link accepted');
     return res.status(200).json({...result,data:{...result}});
