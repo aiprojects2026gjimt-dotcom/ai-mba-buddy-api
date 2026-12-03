@@ -103,7 +103,7 @@ module.exports = async function handler(req, res) {
     const legacyDrive=url.hostname==='drive.google.com';
     if (url.protocol!=='https:' || url.username || url.password || url.port || !(privateDownload || legacyDrive)) return fail(502,'Unexpected report URL');
     if (!privateDownload) return fail(502,'Private download token required');
-    const directLink='https://ai-mba-buddy-api.vercel.app/api/mba?preview='+encodeURIComponent(url.searchParams.get('download'));
+    const directLink='https://ai-mba-buddy-api.vercel.app/api/mba?download='+encodeURIComponent(url.searchParams.get('download'));
     const result={...data,pdfurl:directLink,pdf_url:directLink,reportlink:directLink};
     console.info('MBA Gateway assessment successful; report link accepted');
     return res.status(200).json({...result,data:{...result}});
